@@ -1,7 +1,10 @@
 use std::{collections::HashMap, fs, path::PathBuf};
 
 use console::style;
-use dialoguer::{Confirm, Input, MultiSelect, Password, Select, theme::ColorfulTheme};
+use dialoguer::{
+    Confirm, Input, MultiSelect, Password, Select,
+    theme::{ColorfulTheme, Theme},
+};
 use serde_json::{Map, Value};
 
 use crate::{
@@ -86,6 +89,37 @@ fn run_multiselect(
         .collect();
 
     Ok(join_multiselect(&selected_values, join))
+}
+
+fn run_password(
+    prompt: &str,
+    confirm: bool,
+    current: Option<String>,
+    mut read: impl FnMut(&str, bool) -> dialoguer::Result<String>,
+) -> dialoguer::Result<String> {
+    let current = current.filter(|value| !value.is_empty());
+    let label = if current.is_some() {
+        format!("{prompt} (leave blank to keep current)")
+    } else {
+        prompt.to_owned()
+    };
+
+    // dialoguer's built-in confirmation would ask twice even for a blank answer.
+    loop {
+        let typed = read(&label, current.is_some())?;
+        if typed.is_empty()
+            && let Some(current) = current
+        {
+            return Ok(current);
+        }
+        if !confirm || read(&format!("Confirm {}", prompt.to_lowercase()), false)? == typed {
+            return Ok(typed);
+        }
+        eprintln!(
+            "{}",
+            ui::error().for_stderr().apply_to("Passwords do not match")
+        );
+    }
 }
 
 /// The `.env`-style key a step's answer round-trips through, so a re-run of
@@ -227,28 +261,17 @@ pub(crate) fn run_wizard(
                 confirm,
                 ..
             } => {
-                let seeded = seeded_default(seed, id);
-                let display_prompt = if seeded.is_some() {
-                    format!("{prompt} (leave blank to keep current)")
-                } else {
-                    prompt.clone()
+                let read = |label: &str, allow_empty| {
+                    Password::with_theme(theme)
+                        .with_prompt(label)
+                        .allow_empty_password(allow_empty)
+                        .report(false)
+                        .interact()
                 };
-                let mut password = Password::with_theme(theme).with_prompt(display_prompt);
-                if *confirm {
-                    password = password.with_confirmation(
-                        format!("Confirm {}", prompt.to_lowercase()),
-                        "Passwords do not match",
-                    );
-                }
-                let typed = password.interact()?;
-                // dialoguer's password prompt has no notion of a displayed
-                // default, so "leave blank to keep current" is handled here
-                // instead: an empty answer falls back to the seeded value.
-                let value = if typed.is_empty() {
-                    seeded.unwrap_or(typed)
-                } else {
-                    typed
-                };
+                let value = run_password(prompt, *confirm, seeded_default(seed, id), read)?;
+                let mut selection = String::new();
+                theme.format_password_prompt_selection(&mut selection, prompt)?;
+                eprintln!("{selection}");
                 (id.clone(), Value::String(value))
             }
             Step::Select {
@@ -609,6 +632,49 @@ mod tests {
 
         let value = auto_dev_value(&step).expect("password step should auto-resolve");
         assert_eq!(value, "root");
+    }
+
+    #[test]
+    fn blank_password_keeps_current_without_confirmation() -> anyhow::Result<()> {
+        let mut answer = Some(String::new());
+        let current = Some("current".into());
+        let value = run_password("Root password", true, current, |label, allow_empty| {
+            assert_eq!(label, "Root password (leave blank to keep current)");
+            assert!(allow_empty);
+            Ok(answer.take().expect("expected only one prompt"))
+        })?;
+
+        assert_eq!(value, "current");
+        Ok(())
+    }
+
+    #[test]
+    fn changed_password_retries_until_confirmed() -> anyhow::Result<()> {
+        let mut answers = ["first", "mismatch", "second", "second"].into_iter();
+        let mut allowed_empty = Vec::new();
+        let current = Some("current".into());
+        let value = run_password("Root password", true, current, |_, allow_empty| {
+            allowed_empty.push(allow_empty);
+            Ok(answers.next().expect("unexpected password prompt").into())
+        })?;
+
+        assert_eq!(allowed_empty, [true, false, true, false]);
+        assert_eq!(value, "second");
+        Ok(())
+    }
+
+    #[test]
+    fn password_without_a_current_value_requires_input() -> anyhow::Result<()> {
+        for current in [None, Some(String::new())] {
+            let value = run_password("Root password", false, current, |label, allow_empty| {
+                assert_eq!(label, "Root password");
+                assert!(!allow_empty);
+                Ok("new".into())
+            })?;
+
+            assert_eq!(value, "new");
+        }
+        Ok(())
     }
 
     #[test]
