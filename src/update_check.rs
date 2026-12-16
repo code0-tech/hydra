@@ -155,9 +155,7 @@ pub fn show_reminder() {
             &cache.latest_action_tag
         };
         println!();
-        ui::muted_line(&format!(
-            "A newer CodeZero build is available ({latest})."
-        ));
+        ui::muted_line(&format!("A newer CodeZero build is available ({latest})."));
         ui::muted_line(
             "You can update now with `codezero --upgrade --dev` (experimental — a dedicated `upgrade` command is coming).",
         );
@@ -182,10 +180,7 @@ mod tests {
 
     #[test]
     fn pipeline_id_parses_experimental_tags() {
-        assert_eq!(
-            pipeline_id("0.0.0-experimental-12345-abcdef0"),
-            Some(12345)
-        );
+        assert_eq!(pipeline_id("0.0.0-experimental-12345-abcdef0"), Some(12345));
     }
 
     #[test]
@@ -256,6 +251,9 @@ mod tests {
 
         assert_eq!(parsed.latest_action_tag, "");
         // An empty action tag is unparseable, so it never reports "behind".
-        assert!(!is_newer("0.0.0-experimental-1-aaa", &parsed.latest_action_tag));
+        assert!(!is_newer(
+            "0.0.0-experimental-1-aaa",
+            &parsed.latest_action_tag
+        ));
     }
 }

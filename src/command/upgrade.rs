@@ -118,8 +118,12 @@ fn confirm_upgrade(
     let current_actions = env_file::read_value(ENV_PATH, "ACTION_IMAGE_TAG")?.unwrap_or_default();
 
     ui::warn_line("This refetches the latest bundle and may include breaking changes.");
-    ui::muted_line(&format!("  core platform:  {current_core} -> {core_target}"));
-    ui::muted_line(&format!("  actions:        {current_actions} -> {action_target}"));
+    ui::muted_line(&format!(
+        "  core platform:  {current_core} -> {core_target}"
+    ));
+    ui::muted_line(&format!(
+        "  actions:        {current_actions} -> {action_target}"
+    ));
     if let Some(registry) = registry {
         ui::muted_line(&format!("  image registry: {registry}"));
     }
@@ -159,7 +163,10 @@ fn build_upgrade_context(
     }
 
     context.insert("image_tag".into(), Value::String(core_target.into()));
-    context.insert("action_image_tag".into(), Value::String(action_target.into()));
+    context.insert(
+        "action_image_tag".into(),
+        Value::String(action_target.into()),
+    );
     if let Some(registry) = registry {
         context.insert("image_registry".into(), Value::String(registry.into()));
     }
@@ -238,7 +245,10 @@ mod tests {
     #[test]
     fn seed_wins_over_static_defaults_for_overlapping_keys() {
         let mut static_values = Map::new();
-        static_values.insert("initial_root_password".into(), Value::String("default".into()));
+        static_values.insert(
+            "initial_root_password".into(),
+            Value::String("default".into()),
+        );
 
         let context = build_upgrade_context(&static_values, &seed(), "t", "t", None, None);
 
@@ -254,8 +264,14 @@ mod tests {
         assert!(!without.contains_key("image_registry"));
         assert!(!without.contains_key("image_edition"));
 
-        let with =
-            build_upgrade_context(&Map::new(), &seed(), "t", "t", Some("ghcr.io/x"), Some("cc"));
+        let with = build_upgrade_context(
+            &Map::new(),
+            &seed(),
+            "t",
+            "t",
+            Some("ghcr.io/x"),
+            Some("cc"),
+        );
         assert_eq!(
             with.get("image_registry"),
             Some(&Value::String("ghcr.io/x".into()))
