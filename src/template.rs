@@ -35,7 +35,7 @@ pub fn render_setup_templates(
         // what the wizard actually collects (steps + generated secrets)
         // overrides a line.
         let rendered = if mapping.template == ".env" {
-            patch_env(&raw, context)
+            patch_env(&raw, context)?
         } else {
             render(&raw, context)?
         };
@@ -50,7 +50,7 @@ fn render(raw: &str, context: &Map<String, Value>) -> anyhow::Result<String> {
     Ok(Tera::one_off(raw, &context, false)?)
 }
 
-fn patch_env(base: &str, context: &Map<String, Value>) -> String {
+fn patch_env(base: &str, context: &Map<String, Value>) -> anyhow::Result<String> {
     let updates: Vec<(String, String)> = context
         .iter()
         .map(|(key, value)| (key.to_uppercase(), env_value_to_string(value)))
