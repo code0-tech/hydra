@@ -6,6 +6,7 @@ use dialoguer::{
     theme::{ColorfulTheme, Theme},
 };
 use serde_json::{Map, Value};
+use zeroize::Zeroizing;
 
 use crate::{
     action::{
@@ -97,7 +98,7 @@ fn run_password(
     current: Option<String>,
     mut read: impl FnMut(&str, bool) -> dialoguer::Result<String>,
 ) -> dialoguer::Result<String> {
-    let current = current.filter(|value| !value.is_empty());
+    let current = current.filter(|value| !env_file::is_empty_value(value));
     let label = if current.is_some() {
         format!("{prompt} (leave blank to keep current)")
     } else {
@@ -112,8 +113,15 @@ fn run_password(
         {
             return Ok(current);
         }
-        if !confirm || read(&format!("Confirm {}", prompt.to_lowercase()), false)? == typed {
+        if !confirm {
             return Ok(typed);
+        }
+        // Match dialoguer's cleanup on mismatch or a failed confirmation read.
+        let mut typed = Zeroizing::new(typed);
+        let confirmation =
+            Zeroizing::new(read(&format!("Confirm {}", prompt.to_lowercase()), false)?);
+        if typed == confirmation {
+            return Ok(std::mem::take(&mut *typed));
         }
         eprintln!(
             "{}",
@@ -636,15 +644,20 @@ mod tests {
 
     #[test]
     fn blank_password_keeps_current_without_confirmation() -> anyhow::Result<()> {
-        let mut answer = Some(String::new());
-        let current = Some("current".into());
-        let value = run_password("Root password", true, current, |label, allow_empty| {
-            assert_eq!(label, "Root password (leave blank to keep current)");
-            assert!(allow_empty);
-            Ok(answer.take().expect("expected only one prompt"))
-        })?;
-
-        assert_eq!(value, "current");
+        for saved in ["current", "' '", "\"#literal\"", "'part\\'one\n$two'"] {
+            let mut answer = Some(String::new());
+            let value = run_password(
+                "Root password",
+                true,
+                Some(saved.into()),
+                |label, allow_empty| {
+                    assert_eq!(label, "Root password (leave blank to keep current)");
+                    assert!(allow_empty);
+                    Ok(answer.take().expect("expected only one prompt"))
+                },
+            )?;
+            assert_eq!(value, saved);
+        }
         Ok(())
     }
 
@@ -665,7 +678,15 @@ mod tests {
 
     #[test]
     fn password_without_a_current_value_requires_input() -> anyhow::Result<()> {
-        for current in [None, Some(String::new())] {
+        for current in [
+            None,
+            Some(""),
+            Some("''"),
+            Some("\"\""),
+            Some("'' # empty"),
+            Some("\"\" # empty"),
+        ] {
+            let current = current.map(str::to_owned);
             let value = run_password("Root password", false, current, |label, allow_empty| {
                 assert_eq!(label, "Root password");
                 assert!(!allow_empty);
