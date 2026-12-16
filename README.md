@@ -119,6 +119,15 @@ Your secrets, admin account, and installed actions are kept — the render is se
 existing `.env`, so nothing you've configured is lost. `--registry`/`--edition`/`--bundle` fine-tune
 the source the same way `setup` does.
 
+## Agent skills
+
+[`.skills/`](.skills/README.md) holds skills for coding agents (and humans) operating an
+installation: `manage-installation` covers setup, the start/stop/status/logs lifecycle,
+`configure`, `--upgrade` and `reset`; `manage-actions` covers `plugin ls`/`install`/`uninstall`
+and `register`/`unregister`. They act on whatever directory holds `.codezero/`, so copy the
+skill folders into your agent's skill directory (for Claude Code: `.claude/skills/` in a
+project, or `~/.claude/skills/` globally) and use them from anywhere.
+
 ## How it's put together
 
 - The whole bundle (`manifest.json`, `docker-compose.yml`, `.env`, `service.configuration.json.tera`)
