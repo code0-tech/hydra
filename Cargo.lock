@@ -203,6 +203,7 @@ dependencies = [
  "tempfile",
  "tera",
  "ureq",
+ "zeroize",
 ]
 
 [[package]]

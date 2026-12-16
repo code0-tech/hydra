@@ -6,6 +6,7 @@ use dialoguer::{
     theme::{ColorfulTheme, Theme},
 };
 use serde_json::{Map, Value};
+use zeroize::Zeroizing;
 
 use crate::{
     action::{
@@ -112,8 +113,15 @@ fn run_password(
         {
             return Ok(current);
         }
-        if !confirm || read(&format!("Confirm {}", prompt.to_lowercase()), false)? == typed {
+        if !confirm {
             return Ok(typed);
+        }
+        // Match dialoguer's cleanup on mismatch or a failed confirmation read.
+        let mut typed = Zeroizing::new(typed);
+        let confirmation =
+            Zeroizing::new(read(&format!("Confirm {}", prompt.to_lowercase()), false)?);
+        if typed == confirmation {
+            return Ok(std::mem::take(&mut *typed));
         }
         eprintln!(
             "{}",
