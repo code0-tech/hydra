@@ -98,7 +98,9 @@ fn resolve_latest_main_tag(project: &str, subject: &str) -> anyhow::Result<Strin
     let pipeline = pipelines
         .into_iter()
         .find(|pipeline| pipeline.git_ref.starts_with(DEV_REF_PREFIX))
-        .ok_or_else(|| anyhow::anyhow!("No successful pipeline found on {subject}'s main branch"))?;
+        .ok_or_else(|| {
+            anyhow::anyhow!("No successful pipeline found on {subject}'s main branch")
+        })?;
 
     Ok(format!(
         "0.0.0-experimental-{}-{}",
